@@ -298,6 +298,50 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
+// ================= SIGNALING CONFIG =================
+// Ganti host dengan URL server signaling Anda setelah deploy
+// Contoh: 'chess-gogo-server.up.railway.app'
+const SIGNALING_SERVER = {
+  host: 'chess-gogo-server.up.railway.app',  // ← GANTI INI setelah deploy
+  port: 443,
+  path: '/peerjs',
+  secure: true
+};
+
+let cachedIceConfig = null;
+
+async function getIceConfig() {
+  if (cachedIceConfig) return cachedIceConfig;
+  try {
+    const base = `https://${SIGNALING_SERVER.host}`;
+    const res = await fetch(base + '/ice-config');
+    cachedIceConfig = await res.json();
+    console.log('ICE config loaded:', cachedIceConfig);
+    return cachedIceConfig;
+  } catch (err) {
+    console.warn('Gagal ambil ICE config, pakai STUN default:', err);
+    return {
+      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+    };
+  }
+}
+
+function makePeerConfig(id) {
+  const cfg = {
+    host: SIGNALING_SERVER.host,
+    port: SIGNALING_SERVER.port,
+    path: SIGNALING_SERVER.path,
+    secure: SIGNALING_SERVER.secure,
+    config: {
+      iceServers: cachedIceConfig?.iceServers || [
+        { urls: 'stun:stun.l.google.com:19302' }
+      ]
+    }
+  };
+  if (id) cfg.id = id;
+  return cfg;
+}
+
 // ================= LOADING SCREEN =================
 window.addEventListener('load', () => {
   setTimeout(() => {
@@ -495,7 +539,6 @@ function aiMove() {
   updateStatus();
 
   if (!stockfishReady) {
-    // fallback kalau Stockfish belum siap
     const moves = game.moves();
     if (moves.length) {
       setTimeout(() => {
@@ -532,8 +575,8 @@ function aiMove() {
   };
 }
 
-// ================= ONLINE (PeerJS) =================
-function createRoom() {
+// ================= ONLINE (PeerJS via signaling server sendiri) =================
+async function createRoom() {
   const code = Math.floor(1000 + Math.random() * 9000).toString();
   isHost = true;
   myColor = 'w';
@@ -542,10 +585,10 @@ function createRoom() {
   document.getElementById('roomCode').textContent = code;
   document.getElementById('roomCodeBox').classList.remove('hidden');
 
+  await getIceConfig();
+
   if (peer) { try { peer.destroy(); } catch(e){} }
-  peer = new Peer('catur-mabar-' + code, {
-    config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
-  });
+  peer = new Peer('catur-mabar-' + code, makePeerConfig('catur-mabar-' + code));
 
   peer.on('open', () => hideLoading());
 
@@ -568,7 +611,7 @@ function createRoom() {
   });
 }
 
-function joinRoom() {
+async function joinRoom() {
   const code = document.getElementById('joinInput').value.trim();
   if (!code) { alert('Masukkan kode room'); return; }
   isHost = false;
@@ -576,10 +619,10 @@ function joinRoom() {
 
   showLoading('Menghubungkan ke room...');
 
+  await getIceConfig();
+
   if (peer) { try { peer.destroy(); } catch(e){} }
-  peer = new Peer(null, {
-    config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
-  });
+  peer = new Peer(null, makePeerConfig(null));
 
   peer.on('open', () => {
     conn = peer.connect('catur-mabar-' + code, { reliable: true });
