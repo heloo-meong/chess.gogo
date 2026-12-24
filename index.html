@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Chess.gogo - Mabar Online</title>
 <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
 <style>
@@ -13,6 +13,8 @@
     background: linear-gradient(135deg, #1e3c72, #2a5298);
     color: #fff; min-height: 100vh;
     display: flex; flex-direction: column; align-items: center;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
   .screen { width: 100%; max-width: 520px; padding: 20px; }
   .hidden { display: none !important; }
@@ -54,6 +56,11 @@
     width: 100%; margin-bottom: 10px;
   }
   #board { width: 100%; max-width: 420px; margin: 0 auto; }
+  #board [data-square] {
+    cursor: pointer;
+    -webkit-tap-highlight-color: rgba(255, 255, 0, 0.3);
+    touch-action: manipulation;
+  }
   .topbar {
     display: flex; justify-content: space-between; align-items: center;
     margin-bottom: 10px;
@@ -372,6 +379,94 @@ let isHost = false;
 let aiThinking = false;
 let aiDepth = 2;
 
+// ================= CLICK-TO-MOVE =================
+let selectedSquare = null;
+
+function attachBoardClick() {
+  const boardEl = document.getElementById('board');
+  if (!boardEl) return;
+  
+  if (boardEl._clickHandler) {
+    boardEl.removeEventListener('click', boardEl._clickHandler);
+  }
+  
+  boardEl._clickHandler = (e) => {
+    const squareEl = e.target.closest('[data-square]');
+    if (!squareEl) return;
+    const square = squareEl.getAttribute('data-square');
+    handleSquareClick(square);
+  };
+  
+  boardEl.addEventListener('click', boardEl._clickHandler);
+}
+
+function clearHighlights() {
+  document.querySelectorAll('#board [data-square]').forEach(el => {
+    el.style.boxShadow = '';
+  });
+}
+
+function highlightSquare(square, color = 'rgba(255, 255, 0, 0.5)') {
+  const el = document.querySelector(`#board [data-square="${square}"]`);
+  if (el) el.style.boxShadow = `inset 0 0 0 4px ${color}`;
+}
+
+function handleSquareClick(square) {
+  if (!game) return;
+  
+  if (mode === 'online' && game.turn() !== myColor) return;
+  if (mode === 'ai' && game.turn() !== 'w') return;
+  if (aiThinking) return;
+  if (game.game_over()) return;
+  
+  const piece = game.get(square);
+  
+  if (!selectedSquare) {
+    if (!piece || piece.color !== game.turn()) return;
+    selectedSquare = square;
+    clearHighlights();
+    highlightSquare(square, 'rgba(255, 255, 0, 0.6)');
+    const moves = game.moves({ square, verbose: true });
+    moves.forEach(m => highlightSquare(m.to, 'rgba(0, 255, 0, 0.5)'));
+    return;
+  }
+  
+  if (square === selectedSquare) {
+    selectedSquare = null;
+    clearHighlights();
+    return;
+  }
+  
+  const move = game.move({ from: selectedSquare, to: square, promotion: 'q' });
+  
+  if (move === null) {
+    if (piece && piece.color === game.turn()) {
+      selectedSquare = square;
+      clearHighlights();
+      highlightSquare(square, 'rgba(255, 255, 0, 0.6)');
+      const moves = game.moves({ square, verbose: true });
+      moves.forEach(m => highlightSquare(m.to, 'rgba(0, 255, 0, 0.5)'));
+    } else {
+      selectedSquare = null;
+      clearHighlights();
+    }
+    return;
+  }
+  
+  selectedSquare = null;
+  clearHighlights();
+  board.position(game.fen());
+  updateStatus();
+  
+  if (mode === 'online' && conn && conn.open) {
+    conn.send({ type: 'move', fen: game.fen() });
+  }
+  
+  if (mode === 'ai' && !game.game_over() && game.turn() === 'b') {
+    aiMove();
+  }
+}
+
 // ================= HOME =================
 function updateNetBadge() {
   const badge = document.getElementById('netBadge');
@@ -423,39 +518,23 @@ function startGame(m) {
     m === 'ai'    ? 'Vs AI' : 'Online';
 
   document.getElementById('gameInfo').textContent =
-    m === 'local' ? 'Putih & Hitam bergantian di perangkat ini.' :
-    m === 'ai'    ? `Kamu = Putih, AI = Hitam (Kedalaman ${aiDepth})` : '';
+    m === 'local' ? 'Tap pion lalu tap kotak tujuan.' :
+    m === 'ai'    ? `Kamu = Putih, AI = Hitam (Kedalaman ${aiDepth}) — Tap pion lalu tap tujuan` :
+    'Tap pion lalu tap kotak tujuan.';
 
   game = new Chess();
   const cfg = {
-    draggable: true,
+    draggable: false,
     position: 'start',
-    onDrop: onDrop,
     pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
   };
   if (board) board.destroy();
   board = Chessboard('board', cfg);
+
+  selectedSquare = null;
+  clearHighlights();
+  attachBoardClick();
   updateStatus();
-}
-
-function onDrop(source, target) {
-  if (mode === 'online' && game.turn() !== myColor) return 'snapback';
-  if (mode === 'ai' && game.turn() !== 'w') return 'snapback';
-  if (aiThinking) return 'snapback';
-
-  const move = game.move({ from: source, to: target, promotion: 'q' });
-  if (move === null) return 'snapback';
-
-  updateStatus();
-  board.position(game.fen());
-
-  if (mode === 'online' && conn && conn.open) {
-    conn.send({ type: 'move', fen: game.fen() });
-  }
-
-  if (mode === 'ai' && !game.game_over() && game.turn() === 'b') {
-    aiMove();
-  }
 }
 
 function updateStatus() {
@@ -487,18 +566,23 @@ function resetGame() {
   if (!game) return;
   game.reset();
   board.start();
+  selectedSquare = null;
+  clearHighlights();
   updateStatus();
   if (mode === 'online' && conn && conn.open) {
     conn.send({ type: 'reset' });
   }
 }
 
-function flipBoard() { board.flip(); }
+function flipBoard() {
+  board.flip();
+  selectedSquare = null;
+  clearHighlights();
+}
 
 // ================= AI MINIMAX =================
 const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
 
-// Piece-square tables: bonus posisi (dari sudut pandang putih)
 const PST = {
   p: [
      0,  0,  0,  0,  0,  0,  0,  0,
@@ -571,7 +655,6 @@ function evaluateBoard(g) {
       if (!piece) continue;
       const val = PIECE_VALUES[piece.type] || 0;
       const pst = PST[piece.type];
-      // Index PST dari sudut pandang putih; untuk hitam dibalik
       let pstVal = 0;
       if (pst) {
         const idx = piece.color === 'w' ? (r * 8 + c) : ((7 - r) * 8 + c);
@@ -584,12 +667,8 @@ function evaluateBoard(g) {
   return score;
 }
 
-// Alpha-beta pruning minimax
 function minimax(g, depth, alpha, beta, isMax) {
-  if (depth === 0 || g.game_over()) {
-    return evaluateBoard(g);
-  }
-  
+  if (depth === 0 || g.game_over()) return evaluateBoard(g);
   const moves = g.moves({ verbose: true });
   if (moves.length === 0) return evaluateBoard(g);
   
@@ -601,7 +680,7 @@ function minimax(g, depth, alpha, beta, isMax) {
       g.undo();
       if (score > best) best = score;
       if (best > alpha) alpha = best;
-      if (beta <= alpha) break; // pruning
+      if (beta <= alpha) break;
     }
     return best;
   } else {
@@ -612,7 +691,7 @@ function minimax(g, depth, alpha, beta, isMax) {
       g.undo();
       if (score < best) best = score;
       if (best < beta) beta = best;
-      if (beta <= alpha) break; // pruning
+      if (beta <= alpha) break;
     }
     return best;
   }
@@ -623,7 +702,6 @@ function aiMove() {
   aiThinking = true;
   updateStatus();
   
-  // Delay kecil biar user lihat
   setTimeout(() => {
     const moves = game.moves({ verbose: true });
     if (moves.length === 0) {
@@ -635,9 +713,6 @@ function aiMove() {
     let bestMove = null;
     let bestScore = -Infinity;
     
-    // AI = hitam, jadi kita maksimalkan skor hitam (minimalkan skor putih)
-    // Karena evaluateBoard mengembalikan skor dari sudut pandang putih,
-    // kita perlu membalik tanda: skor tinggi untuk hitam = skor rendah untuk putih
     for (const m of moves) {
       game.move(m);
       const score = -minimax(game, aiDepth - 1, -Infinity, Infinity, true);
@@ -658,7 +733,7 @@ function aiMove() {
   }, 100);
 }
 
-// ================= ONLINE (PeerJS via signaling server sendiri) =================
+// ================= ONLINE (PeerJS) =================
 async function createRoom() {
   const code = Math.floor(1000 + Math.random() * 9000).toString();
   isHost = true;
@@ -732,11 +807,15 @@ function setupConn() {
     if (data.type === 'init' || data.type === 'move') {
       game.load(data.fen);
       board.position(data.fen);
+      selectedSquare = null;
+      clearHighlights();
       updateStatus();
     }
     if (data.type === 'reset') {
       game.reset();
       board.start();
+      selectedSquare = null;
+      clearHighlights();
       updateStatus();
     }
   });
