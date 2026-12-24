@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mabar Catur Online</title>
+    <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #2c3e50;
+            color: white;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 { margin-bottom: 10px; }
+        #board { width: 400px; margin: 20px auto; }
+        .status {
+            background: #34495e;
+            padding: 10px 20px;
+            border-radius: 8px;
+            margin: 10px;
+            font-weight: bold;
+        }
+        button {
+            padding: 10px 20px;
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        button:hover { background: #c0392b; }
+        .info {
+            max-width: 500px;
+            text-align: center;
+            font-size: 13px;
+            color: #bdc3c7;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+    <h1>♟️ Mabar Catur ♞</h1>
+    <div class="status" id="status">Giliran: Putih</div>
+    <div id="board"></div>
+    <button onclick="resetGame()">Reset Permainan</button>
+    <div class="info">
+        <p>Pemain 1 = Putih, Pemain 2 = Hitam (bergantian di satu perangkat).</p>
+        <p>Untuk mabar online jarak jauh, perlu tambahan WebSocket/backend (lihat penjelasan di bawah).</p>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script>
+        let board, game;
+
+        function initGame() {
+            game = new Chess();
+
+            const config = {
+                draggable: true,
+                position: 'start',
+                onDrop: onDrop,
+                pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+            };
+            board = Chessboard('board', config);
+            updateStatus();
+        }
+
+        function onDrop(source, target) {
+            // Cek apakah langkah valid
+            const move = game.move({
+                from: source,
+                to: target,
+                promotion: 'q' // Promosi otomatis ke ratu
+            });
+
+            // Jika langkah tidak valid, kembalikan posisi
+            if (move === null) return 'snapback';
+
+            updateStatus();
+        }
+
+        function updateStatus() {
+            const statusEl = document.getElementById('status');
+            if (game.game_over()) {
+                if (game.in_checkmate()) {
+                    statusEl.textContent = 'Skakmat! Permainan selesai.';
+                } else if (game.in_draw()) {
+                    statusEl.textContent = 'Seri! Permainan selesai.';
+                } else {
+                    statusEl.textContent = 'Permainan selesai.';
+                }
+                return;
+            }
+
+            const turn = game.turn() === 'w' ? 'Putih' : 'Hitam';
+            const check = game.in_check() ? ' (SKAK!)' : '';
+            statusEl.textContent = `Giliran: ${turn}${check}`;
+        }
+
+        function resetGame() {
+            game.reset();
+            board.start();
+            updateStatus();
+        }
+
+        // Inisialisasi saat halaman dimuat
+        $(document).ready(initGame);
+    </script>
+</body>
+</html>
