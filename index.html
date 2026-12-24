@@ -1,118 +1,419 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mabar Catur Online</title>
-    <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            background: #2c3e50;
-            color: white;
-            margin: 0;
-            padding: 20px;
-        }
-        h1 { margin-bottom: 10px; }
-        #board { width: 400px; margin: 20px auto; }
-        .status {
-            background: #34495e;
-            padding: 10px 20px;
-            border-radius: 8px;
-            margin: 10px;
-            font-weight: bold;
-        }
-        button {
-            padding: 10px 20px;
-            background: #e74c3c;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 14px;
-        }
-        button:hover { background: #c0392b; }
-        .info {
-            max-width: 500px;
-            text-align: center;
-            font-size: 13px;
-            color: #bdc3c7;
-            margin-top: 15px;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mabar Online - Catur</title>
+<link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, Arial, sans-serif;
+    margin: 0; padding: 0;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    color: #fff; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .screen { width: 100%; max-width: 520px; padding: 20px; }
+  .hidden { display: none !important; }
+  h1 { text-align: center; font-size: 32px; margin: 20px 0 5px; }
+  .subtitle { text-align: center; color: #cfe0ff; margin-bottom: 25px; font-size: 14px; }
+  .card {
+    background: rgba(255,255,255,0.1);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 14px;
+    cursor: pointer;
+    transition: transform .15s, background .15s;
+  }
+  .card:hover { transform: translateY(-2px); background: rgba(255,255,255,0.18); }
+  .card.disabled { opacity: 0.45; cursor: not-allowed; }
+  .card.disabled:hover { transform: none; background: rgba(255,255,255,0.1); }
+  .card h2 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; font-size: 13px; color: #cfe0ff; }
+  .badge {
+    display: inline-block; font-size: 11px; padding: 2px 8px;
+    border-radius: 20px; margin-left: 6px; vertical-align: middle;
+  }
+  .badge.on { background: #2ecc71; }
+  .badge.off { background: #e74c3c; }
+  button {
+    padding: 10px 16px; border: none; border-radius: 8px;
+    background: #3498db; color: white; font-size: 14px;
+    cursor: pointer; font-weight: 600;
+  }
+  button:hover { background: #2980b9; }
+  button.danger { background: #e74c3c; }
+  button.danger:hover { background: #c0392b; }
+  button.ghost { background: rgba(255,255,255,0.15); }
+  input {
+    padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(0,0,0,0.2); color: #fff; font-size: 14px;
+    width: 100%; margin-bottom: 10px;
+  }
+  #board { width: 100%; max-width: 420px; margin: 0 auto; }
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px;
+  }
+  .status {
+    background: rgba(0,0,0,0.25); padding: 10px 14px; border-radius: 10px;
+    text-align: center; font-weight: 600; margin: 10px 0; font-size: 14px;
+  }
+  .row { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+  .info { font-size: 12px; color: #cfe0ff; text-align: center; margin-top: 10px; }
+  .code-box {
+    background: rgba(0,0,0,0.35); padding: 12px; border-radius: 10px;
+    text-align: center; font-size: 22px; font-weight: bold;
+    letter-spacing: 3px; margin: 10px 0; user-select: all;
+  }
+</style>
 </head>
 <body>
-    <h1>♟️ Mabar Catur ♞</h1>
-    <div class="status" id="status">Giliran: Putih</div>
-    <div id="board"></div>
-    <button onclick="resetGame()">Reset Permainan</button>
-    <div class="info">
-        <p>Pemain 1 = Putih, Pemain 2 = Hitam (bergantian di satu perangkat).</p>
-        <p>Untuk mabar online jarak jauh, perlu tambahan WebSocket/backend (lihat penjelasan di bawah).</p>
+
+<!-- ============ HOME ============ -->
+<div id="home" class="screen">
+  <h1>♟️ Mabar Online</h1>
+  <div class="subtitle">Main catur bareng temen atau lawan AI</div>
+
+  <div class="card" id="btnOnline">
+    <h2>🌐 Mabar Online <span class="badge on" id="netBadge">Online</span></h2>
+    <p>Main dengan teman di perangkat berbeda (butuh jaringan internet)</p>
+  </div>
+
+  <div class="card" id="btnLocal">
+    <h2>👥 Satu Perangkat</h2>
+    <p>Main berdua bergantian di satu HP/laptop</p>
+  </div>
+
+  <div class="card" id="btnAI">
+    <h2>🤖 Vs AI</h2>
+    <p>Lawan komputer (level mudah)</p>
+  </div>
+</div>
+
+<!-- ============ LOBBY ONLINE ============ -->
+<div id="lobby" class="screen hidden">
+  <div class="topbar">
+    <button class="ghost" onclick="goHome()">← Kembali</button>
+    <h2 style="margin:0; font-size:18px;">Mabar Online</h2>
+    <span></span>
+  </div>
+
+  <div class="card" style="cursor:default;">
+    <h2>Buat Room</h2>
+    <p>Bikin kode room, kasih ke teman kamu</p>
+    <div class="row" style="justify-content:flex-start; margin-top:10px;">
+      <button onclick="createRoom()">Buat Room</button>
     </div>
+    <div id="roomCodeBox" class="hidden">
+      <div class="code-box" id="roomCode">----</div>
+      <div class="info">Tunggu teman join... (kode di atas)</div>
+    </div>
+  </div>
 
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-    <script>
-        let board, game;
+  <div class="card" style="cursor:default;">
+    <h2>Join Room</h2>
+    <p>Masukkan kode dari teman kamu</p>
+    <div style="margin-top:10px;">
+      <input id="joinInput" placeholder="Kode room (contoh: 4821)" maxlength="8">
+      <button onclick="joinRoom()">Join</button>
+    </div>
+  </div>
+</div>
 
-        function initGame() {
-            game = new Chess();
+<!-- ============ GAME ============ -->
+<div id="game" class="screen hidden">
+  <div class="topbar">
+    <button class="ghost" onclick="goHome()">← Keluar</button>
+    <h2 style="margin:0; font-size:18px;" id="modeTitle">Mode</h2>
+    <span></span>
+  </div>
 
-            const config = {
-                draggable: true,
-                position: 'start',
-                onDrop: onDrop,
-                pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
-            };
-            board = Chessboard('board', config);
-            updateStatus();
-        }
+  <div class="status" id="status">Memuat...</div>
+  <div id="board"></div>
 
-        function onDrop(source, target) {
-            // Cek apakah langkah valid
-            const move = game.move({
-                from: source,
-                to: target,
-                promotion: 'q' // Promosi otomatis ke ratu
-            });
+  <div class="row">
+    <button class="danger" onclick="resetGame()">Reset</button>
+    <button class="ghost" id="flipBtn" onclick="flipBoard()">Putar Papan</button>
+  </div>
+  <div class="info" id="gameInfo"></div>
+</div>
 
-            // Jika langkah tidak valid, kembalikan posisi
-            if (move === null) return 'snapback';
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+// ================= STATE =================
+let board, game;
+let mode = null;            // 'local' | 'ai' | 'online'
+let peer = null;
+let conn = null;
+let myColor = 'w';          // di mode online
+let isHost = false;
+let aiThinking = false;
 
-            updateStatus();
-        }
+// ================= HOME =================
+function updateNetBadge() {
+  const badge = document.getElementById('netBadge');
+  const online = navigator.onLine;
+  badge.textContent = online ? 'Online' : 'Offline';
+  badge.className = 'badge ' + (online ? 'on' : 'off');
+  document.getElementById('btnOnline').classList.toggle('disabled', !online);
+}
+window.addEventListener('online', updateNetBadge);
+window.addEventListener('offline', updateNetBadge);
+updateNetBadge();
 
-        function updateStatus() {
-            const statusEl = document.getElementById('status');
-            if (game.game_over()) {
-                if (game.in_checkmate()) {
-                    statusEl.textContent = 'Skakmat! Permainan selesai.';
-                } else if (game.in_draw()) {
-                    statusEl.textContent = 'Seri! Permainan selesai.';
-                } else {
-                    statusEl.textContent = 'Permainan selesai.';
-                }
-                return;
-            }
+document.getElementById('btnOnline').onclick = () => {
+  if (!navigator.onLine) { alert('Tidak ada koneksi internet.'); return; }
+  showScreen('lobby');
+};
+document.getElementById('btnLocal').onclick = () => startGame('local');
+document.getElementById('btnAI').onclick    = () => startGame('ai');
 
-            const turn = game.turn() === 'w' ? 'Putih' : 'Hitam';
-            const check = game.in_check() ? ' (SKAK!)' : '';
-            statusEl.textContent = `Giliran: ${turn}${check}`;
-        }
+function showScreen(id) {
+  ['home','lobby','game'].forEach(s => 
+    document.getElementById(s).classList.toggle('hidden', s !== id));
+}
 
-        function resetGame() {
-            game.reset();
-            board.start();
-            updateStatus();
-        }
+function goHome() {
+  if (conn) { try { conn.close(); } catch(e){} conn = null; }
+  if (peer) { try { peer.destroy(); } catch(e){} peer = null; }
+  showScreen('home');
+  updateNetBadge();
+}
 
-        // Inisialisasi saat halaman dimuat
-        $(document).ready(initGame);
-    </script>
+// ================= GAME INIT =================
+function startGame(m) {
+  mode = m;
+  isHost = true;
+  myColor = 'w';
+
+  showScreen('game');
+  document.getElementById('modeTitle').textContent =
+    m === 'local' ? 'Satu Perangkat' :
+    m === 'ai'    ? 'Vs AI' : 'Online';
+
+  document.getElementById('gameInfo').textContent =
+    m === 'local' ? 'Putih & Hitam bergantian di perangkat ini.' :
+    m === 'ai'    ? 'Kamu = Putih, AI = Hitam.' : '';
+
+  // Reset chess & board
+  game = new Chess();
+  const cfg = {
+    draggable: true,
+    position: 'start',
+    onDrop: onDrop,
+    pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+  };
+  if (board) board.destroy();
+  board = Chessboard('board', cfg);
+  updateStatus();
+}
+
+function onDrop(source, target) {
+  // Di mode online, hanya boleh jalan di giliran sendiri
+  if (mode === 'online' && game.turn() !== myColor) return 'snapback';
+  if (mode === 'ai' && game.turn() !== 'w') return 'snapback';
+  if (aiThinking) return 'snapback';
+
+  const move = game.move({ from: source, to: target, promotion: 'q' });
+  if (move === null) return 'snapback';
+
+  updateStatus();
+  board.position(game.fen());
+
+  // Kirim ke lawan (online)
+  if (mode === 'online' && conn && conn.open) {
+    conn.send({ type: 'move', fen: game.fen() });
+  }
+
+  // AI jalan
+  if (mode === 'ai' && !game.game_over() && game.turn() === 'b') {
+    aiMove();
+  }
+}
+
+function updateStatus() {
+  const st = document.getElementById('status');
+  if (!game) return;
+  if (game.game_over()) {
+    if (game.in_checkmate())
+      st.textContent = 'Skakmat! ' + (game.turn() === 'w' ? 'Hitam menang 🏆' : 'Putih menang 🏆');
+    else if (game.in_draw())
+      st.textContent = 'Seri 🤝';
+    else
+      st.textContent = 'Permainan selesai';
+    return;
+  }
+  const turn = game.turn() === 'w' ? 'Putih' : 'Hitam';
+  const check = game.in_check() ? ' (SKAK!)' : '';
+  if (mode === 'ai')
+    st.textContent = game.turn() === 'w' ? 'Giliranmu (Putih)' + check : 'AI berpikir...' + check;
+  else if (mode === 'online') {
+    const mine = game.turn() === myColor;
+    st.textContent = (mine ? 'Giliranmu' : 'Giliran lawan') +
+      ' — ' + (myColor === 'w' ? 'Kamu Putih' : 'Kamu Hitam') + check;
+  } else {
+    st.textContent = 'Giliran: ' + turn + check;
+  }
+}
+
+function resetGame() {
+  if (!game) return;
+  game.reset();
+  board.start();
+  updateStatus();
+  if (mode === 'online' && conn && conn.open) {
+    conn.send({ type: 'reset' });
+  }
+}
+
+function flipBoard() { board.flip(); }
+
+// ================= AI (minimax sederhana) =================
+const PIECE_VALUES = { p:1, n:3, b:3, r:5, q:9, k:100 };
+
+function evaluate(g) {
+  let score = 0;
+  g.board().forEach(row => row.forEach(p => {
+    if (!p) return;
+    const v = PIECE_VALUES[p.type] || 0;
+    score += (p.color === 'w' ? -v : v); // AI = hitam, maksimalkan skor hitam
+  }));
+  return score;
+}
+
+function getAllMoves(g) {
+  const moves = [];
+  g.moves({ verbose: true }).forEach(m => moves.push(m));
+  return moves;
+}
+
+function minimax(g, depth, isMax) {
+  if (depth === 0 || g.game_over()) return evaluate(g);
+  const moves = getAllMoves(g);
+  if (isMax) {
+    let best = -Infinity;
+    for (const m of moves) {
+      g.move(m);
+      best = Math.max(best, minimax(g, depth - 1, false));
+      g.undo();
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for (const m of moves) {
+      g.move(m);
+      best = Math.min(best, minimax(g, depth - 1, true));
+      g.undo();
+    }
+    return best;
+  }
+}
+
+function aiMove() {
+  if (aiThinking) return;
+  aiThinking = true;
+  updateStatus();
+  // delay kecil biar user lihat
+  setTimeout(() => {
+    const moves = getAllMoves(game);
+    if (moves.length === 0) { aiThinking = false; updateStatus(); return; }
+    let bestMove = null, bestScore = -Infinity;
+    for (const m of moves) {
+      game.move(m);
+      const score = minimax(game, 2, false);
+      game.undo();
+      if (score > bestScore) { bestScore = score; bestMove = m; }
+    }
+    if (bestMove) game.move(bestMove);
+    board.position(game.fen());
+    aiThinking = false;
+    updateStatus();
+  }, 150);
+}
+
+// ================= ONLINE (PeerJS) =================
+function createRoom() {
+  const code = Math.floor(1000 + Math.random() * 9000).toString();
+  isHost = true;
+  myColor = 'w';
+
+  document.getElementById('roomCode').textContent = code;
+  document.getElementById('roomCodeBox').classList.remove('hidden');
+
+  peer = new Peer('catur-mabar-' + code, {
+    config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+  });
+
+  peer.on('open', () => {
+    console.log('Room siap:', code);
+  });
+
+  peer.on('connection', (c) => {
+    conn = c;
+    setupConn();
+    // Host: mulai game
+    startGame('online');
+    // Kirim FEN awal
+    conn.on('open', () => conn.send({ type: 'init', fen: game.fen() }));
+  });
+
+  peer.on('error', (err) => {
+    alert('Error: ' + err.type + '\n' + err.message);
+    console.error(err);
+  });
+}
+
+function joinRoom() {
+  const code = document.getElementById('joinInput').value.trim();
+  if (!code) { alert('Masukkan kode room'); return; }
+  isHost = false;
+  myColor = 'b';
+
+  peer = new Peer(null, {
+    config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+  });
+
+  peer.on('open', () => {
+    conn = peer.connect('catur-mabar-' + code, { reliable: true });
+    conn.on('open', () => {
+      conn.send({ type: 'hello' });
+      setupConn();
+      startGame('online');
+    });
+    conn.on('error', (err) => alert('Gagal konek: ' + err));
+  });
+
+  peer.on('error', (err) => {
+    alert('Error: ' + err.type + '\n' + err.message);
+    console.error(err);
+  });
+}
+
+function setupConn() {
+  conn.on('data', (data) => {
+    if (!data || !game) return;
+    if (data.type === 'init' || data.type === 'move') {
+      game.load(data.fen);
+      board.position(data.fen);
+      updateStatus();
+    }
+    if (data.type === 'reset') {
+      game.reset();
+      board.start();
+      updateStatus();
+    }
+  });
+  conn.on('close', () => {
+    document.getElementById('status').textContent = 'Lawan terputus 😢';
+  });
+}
+</script>
 </body>
 </html>
