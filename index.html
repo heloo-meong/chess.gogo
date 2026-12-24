@@ -70,31 +70,6 @@
     letter-spacing: 3px; margin: 10px 0; user-select: all;
   }
 
-  /* ===== ENGINE STATUS ===== */
-  .engine-status {
-    padding: 8px 12px;
-    border-radius: 8px;
-    font-size: 12px;
-    text-align: center;
-    margin: 8px 0;
-    font-weight: 600;
-  }
-  .engine-status.loading {
-    background: rgba(241, 196, 15, 0.2);
-    color: #f1c40f;
-    border: 1px solid rgba(241, 196, 15, 0.4);
-  }
-  .engine-status.ready {
-    background: rgba(46, 204, 113, 0.2);
-    color: #2ecc71;
-    border: 1px solid rgba(46, 204, 113, 0.4);
-  }
-  .engine-status.error {
-    background: rgba(231, 76, 60, 0.2);
-    color: #e74c3c;
-    border: 1px solid rgba(231, 76, 60, 0.4);
-  }
-
   /* ===== LOADING SCREEN ===== */
   #loading {
     position: fixed; inset: 0; z-index: 9999;
@@ -166,9 +141,6 @@
     transition: background .15s;
   }
   .level-btn:hover { background: rgba(255,255,255,0.18); }
-  .level-btn:disabled {
-    opacity: 0.45; cursor: not-allowed;
-  }
   .level-btn strong { display: block; font-size: 15px; margin-bottom: 2px; }
   .level-btn small { color: #cfe0ff; font-size: 12px; }
 </style>
@@ -199,7 +171,7 @@
   </div>
 
   <div class="card" id="btnAI">
-    <h2>🤖 Vs AI (Stockfish)</h2>
+    <h2>🤖 Vs AI</h2>
     <p>Lawan komputer — pilih level kesulitan</p>
   </div>
 </div>
@@ -212,25 +184,21 @@
     <span></span>
   </div>
 
-  <div id="engineStatusSelect" class="engine-status loading">
-    ⏳ Memuat Stockfish...
-  </div>
-
-  <button class="level-btn" id="lvlMudah" onclick="startAI(5, 300)" disabled>
+  <button class="level-btn" onclick="startAI(1)">
     <strong>🟢 Mudah</strong>
-    <small>Skill 5 · ~1000 Elo · Pemula+</small>
+    <small>Kedalaman 1 · Pemula</small>
   </button>
-  <button class="level-btn" id="lvlSedang" onclick="startAI(12, 800)" disabled>
+  <button class="level-btn" onclick="startAI(2)">
     <strong>🟡 Sedang</strong>
-    <small>Skill 12 · ~1800 Elo · Klub</small>
+    <small>Kedalaman 2 · Kasual</small>
   </button>
-  <button class="level-btn" id="lvlSusah" onclick="startAI(18, 1500)" disabled>
+  <button class="level-btn" onclick="startAI(3)">
     <strong>🟠 Susah</strong>
-    <small>Skill 18 · ~2400 Elo · Master</small>
+    <small>Kedalaman 3 · Klub</small>
   </button>
-  <button class="level-btn" id="lvlMagnus" onclick="startAI(20, 3000)" disabled>
-    <strong>🔴 Magnus</strong>
-    <small>Skill 20 · ~3200+ Elo · Super GM</small>
+  <button class="level-btn" onclick="startAI(4)">
+    <strong>🔴 Sangat Susah</strong>
+    <small>Kedalaman 4 · Master (lambat)</small>
   </button>
 </div>
 
@@ -273,9 +241,6 @@
   </div>
 
   <div class="status" id="status">Memuat...</div>
-  <div id="engineStatusGame" class="engine-status loading" style="display:none;">
-    ⏳ Memuat Stockfish...
-  </div>
   <div id="board"></div>
 
   <div class="row">
@@ -301,12 +266,11 @@
     <p>
       <strong>Chess.gogo</strong> adalah game catur online yang bisa dimainkan
       bareng teman di perangkat berbeda, berdua di satu perangkat, atau
-      melawan AI Stockfish dengan berbagai level kesulitan.
+      melawan AI dengan berbagai level kesulitan.
     </p>
     <p>
       Dibuat menggunakan HTML, CSS, JavaScript, serta library
-      <em>chess.js</em>, <em>chessboard.js</em>, <em>PeerJS</em>, dan
-      <em>Stockfish</em>.
+      <em>chess.js</em>, <em>chessboard.js</em>, dan <em>PeerJS</em>.
     </p>
     <div class="close-row">
       <button onclick="hideAbout()">Tutup</button>
@@ -334,7 +298,6 @@
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 // ================= SIGNALING CONFIG =================
-// Ganti host dengan URL server signaling Anda setelah deploy
 const SIGNALING_SERVER = {
   host: 'chess-gogo-server.up.railway.app',  // ← GANTI INI setelah deploy
   port: 443,
@@ -352,10 +315,7 @@ async function getIceConfig() {
     cachedIceConfig = await res.json();
     return cachedIceConfig;
   } catch (err) {
-    console.warn('Gagal ambil ICE config, pakai STUN default:', err);
-    return {
-      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
-    };
+    return { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
   }
 }
 
@@ -382,7 +342,6 @@ window.addEventListener('load', () => {
     l.classList.add('fade-out');
     setTimeout(() => l.style.display = 'none', 400);
   }, 1400);
-  initStockfish();
 });
 
 function showLoading(text = 'Memuat...') {
@@ -411,82 +370,7 @@ let conn = null;
 let myColor = 'w';
 let isHost = false;
 let aiThinking = false;
-let aiSkill = 12;
-let aiTime = 800;
-
-// ================= STOCKFISH =================
-let stockfish = null;
-let stockfishReady = false;
-let stockfishError = false;
-let pendingAiResolve = null;
-
-function updateEngineUI(status, message) {
-  // Update semua elemen status engine
-  const elSelect = document.getElementById('engineStatusSelect');
-  const elGame = document.getElementById('engineStatusGame');
-  const levelBtns = ['lvlMudah','lvlSedang','lvlSusah','lvlMagnus'];
-  
-  [elSelect, elGame].forEach(el => {
-    if (!el) return;
-    el.textContent = message;
-    el.className = 'engine-status ' + status;
-  });
-  
-  // Enable/disable tombol level
-  levelBtns.forEach(id => {
-    const btn = document.getElementById(id);
-    if (btn) btn.disabled = (status !== 'ready');
-  });
-}
-
-function initStockfish() {
-  updateEngineUI('loading', '⏳ Memuat Stockfish...');
-  
-  try {
-    stockfish = new Worker('https://cdn.jsdelivr.net/npm/stockfish@16.0.0/src/stockfish-nnue-16.js');
-    
-    stockfish.onmessage = (e) => {
-      const line = e.data;
-      if (typeof line !== 'string') return;
-      
-      if (line === 'uciok') {
-        stockfish.postMessage('isready');
-      }
-      if (line === 'readyok') {
-        stockfishReady = true;
-        stockfishError = false;
-        updateEngineUI('ready', '✅ Stockfish siap — AI kuat');
-      }
-      if (line.startsWith('bestmove')) {
-        const move = line.split(' ')[1];
-        if (pendingAiResolve) {
-          pendingAiResolve(move);
-          pendingAiResolve = null;
-        }
-      }
-    };
-    
-    stockfish.onerror = (err) => {
-      stockfishError = true;
-      stockfishReady = false;
-      updateEngineUI('error', '❌ Stockfish gagal dimuat');
-    };
-    
-    stockfish.postMessage('uci');
-    
-    // Timeout: kalau 10 detik belum siap, anggap gagal
-    setTimeout(() => {
-      if (!stockfishReady && !stockfishError) {
-        stockfishError = true;
-        updateEngineUI('error', '❌ Stockfish timeout (10 detik)');
-      }
-    }, 10000);
-    
-  } catch (err) {
-    stockfishError = true;
-    updateEngineUI('error', '❌ Stockfish tidak tersedia');
-  }
-}
+let aiDepth = 2;
 
 // ================= HOME =================
 function updateNetBadge() {
@@ -510,12 +394,6 @@ document.getElementById('btnAI').onclick = () => showScreen('levelSelect');
 function showScreen(id) {
   ['home','lobby','game','levelSelect'].forEach(s =>
     document.getElementById(s).classList.toggle('hidden', s !== id));
-  
-  // Tampilkan status engine di halaman game kalau mode AI
-  const elGame = document.getElementById('engineStatusGame');
-  if (elGame) {
-    elGame.style.display = (id === 'game' && mode === 'ai') ? 'block' : 'none';
-  }
 }
 
 function goHome() {
@@ -528,13 +406,8 @@ function goHome() {
 }
 
 // ================= START AI =================
-function startAI(skill, time) {
-  if (!stockfishReady) {
-    alert('Stockfish belum siap. Tunggu sebentar...');
-    return;
-  }
-  aiSkill = skill;
-  aiTime = time;
+function startAI(depth) {
+  aiDepth = depth;
   startGame('ai');
 }
 
@@ -551,7 +424,7 @@ function startGame(m) {
 
   document.getElementById('gameInfo').textContent =
     m === 'local' ? 'Putih & Hitam bergantian di perangkat ini.' :
-    m === 'ai'    ? `Kamu = Putih, AI = Hitam (Skill ${aiSkill}, ${aiTime}ms)` : '';
+    m === 'ai'    ? `Kamu = Putih, AI = Hitam (Kedalaman ${aiDepth})` : '';
 
   game = new Chess();
   const cfg = {
@@ -622,57 +495,167 @@ function resetGame() {
 
 function flipBoard() { board.flip(); }
 
-// ================= AI STOCKFISH (TANPA LANGKAH ACAK) =================
-let aiRetries = 0;
+// ================= AI MINIMAX =================
+const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+
+// Piece-square tables: bonus posisi (dari sudut pandang putih)
+const PST = {
+  p: [
+     0,  0,  0,  0,  0,  0,  0,  0,
+    50, 50, 50, 50, 50, 50, 50, 50,
+    10, 10, 20, 30, 30, 20, 10, 10,
+     5,  5, 10, 25, 25, 10,  5,  5,
+     0,  0,  0, 20, 20,  0,  0,  0,
+     5, -5,-10,  0,  0,-10, -5,  5,
+     5, 10, 10,-20,-20, 10, 10,  5,
+     0,  0,  0,  0,  0,  0,  0,  0
+  ],
+  n: [
+    -50,-40,-30,-30,-30,-30,-40,-50,
+    -40,-20,  0,  0,  0,  0,-20,-40,
+    -30,  0, 10, 15, 15, 10,  0,-30,
+    -30,  5, 15, 20, 20, 15,  5,-30,
+    -30,  0, 15, 20, 20, 15,  0,-30,
+    -30,  5, 10, 15, 15, 10,  5,-30,
+    -40,-20,  0,  5,  5,  0,-20,-40,
+    -50,-40,-30,-30,-30,-30,-40,-50
+  ],
+  b: [
+    -20,-10,-10,-10,-10,-10,-10,-20,
+    -10,  0,  0,  0,  0,  0,  0,-10,
+    -10,  0,  5, 10, 10,  5,  0,-10,
+    -10,  5,  5, 10, 10,  5,  5,-10,
+    -10,  0, 10, 10, 10, 10,  0,-10,
+    -10, 10, 10, 10, 10, 10, 10,-10,
+    -10,  5,  0,  0,  0,  0,  5,-10,
+    -20,-10,-10,-10,-10,-10,-10,-20
+  ],
+  r: [
+     0,  0,  0,  0,  0,  0,  0,  0,
+     5, 10, 10, 10, 10, 10, 10,  5,
+    -5,  0,  0,  0,  0,  0,  0, -5,
+    -5,  0,  0,  0,  0,  0,  0, -5,
+    -5,  0,  0,  0,  0,  0,  0, -5,
+    -5,  0,  0,  0,  0,  0,  0, -5,
+    -5,  0,  0,  0,  0,  0,  0, -5,
+     0,  0,  0,  5,  5,  0,  0,  0
+  ],
+  q: [
+    -20,-10,-10, -5, -5,-10,-10,-20,
+    -10,  0,  0,  0,  0,  0,  0,-10,
+    -10,  0,  5,  5,  5,  5,  0,-10,
+     -5,  0,  5,  5,  5,  5,  0, -5,
+      0,  0,  5,  5,  5,  5,  0, -5,
+    -10,  5,  5,  5,  5,  5,  0,-10,
+    -10,  0,  5,  0,  0,  0,  0,-10,
+    -20,-10,-10, -5, -5,-10,-10,-20
+  ],
+  k: [
+    -30,-40,-40,-50,-50,-40,-40,-30,
+    -30,-40,-40,-50,-50,-40,-40,-30,
+    -30,-40,-40,-50,-50,-40,-40,-30,
+    -30,-40,-40,-50,-50,-40,-40,-30,
+    -20,-30,-30,-40,-40,-30,-30,-20,
+    -10,-20,-20,-20,-20,-20,-20,-10,
+     20, 20,  0,  0,  0,  0, 20, 20,
+     20, 30, 10,  0,  0, 10, 30, 20
+  ]
+};
+
+function evaluateBoard(g) {
+  let score = 0;
+  const boardArr = g.board();
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const piece = boardArr[r][c];
+      if (!piece) continue;
+      const val = PIECE_VALUES[piece.type] || 0;
+      const pst = PST[piece.type];
+      // Index PST dari sudut pandang putih; untuk hitam dibalik
+      let pstVal = 0;
+      if (pst) {
+        const idx = piece.color === 'w' ? (r * 8 + c) : ((7 - r) * 8 + c);
+        pstVal = pst[idx] || 0;
+      }
+      const total = val + pstVal;
+      score += piece.color === 'w' ? total : -total;
+    }
+  }
+  return score;
+}
+
+// Alpha-beta pruning minimax
+function minimax(g, depth, alpha, beta, isMax) {
+  if (depth === 0 || g.game_over()) {
+    return evaluateBoard(g);
+  }
+  
+  const moves = g.moves({ verbose: true });
+  if (moves.length === 0) return evaluateBoard(g);
+  
+  if (isMax) {
+    let best = -Infinity;
+    for (const m of moves) {
+      g.move(m);
+      const score = minimax(g, depth - 1, alpha, beta, false);
+      g.undo();
+      if (score > best) best = score;
+      if (best > alpha) alpha = best;
+      if (beta <= alpha) break; // pruning
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for (const m of moves) {
+      g.move(m);
+      const score = minimax(g, depth - 1, alpha, beta, true);
+      g.undo();
+      if (score < best) best = score;
+      if (best < beta) beta = best;
+      if (beta <= alpha) break; // pruning
+    }
+    return best;
+  }
+}
 
 function aiMove() {
   if (aiThinking) return;
-  
-  // Kalau Stockfish belum siap, tunggu dan retry (TIDAK pakai langkah acak)
-  if (!stockfishReady) {
-    if (stockfishError) {
-      document.getElementById('status').textContent = '❌ AI tidak tersedia — Stockfish gagal dimuat';
-      return;
-    }
-    if (aiRetries < 20) {
-      aiRetries++;
-      aiThinking = true;
-      updateStatus();
-      setTimeout(() => {
-        aiThinking = false;
-        aiMove();
-      }, 500);
-      return;
-    }
-    // Setelah 10 detik tetap gagal
-    document.getElementById('status').textContent = '❌ AI timeout — Stockfish tidak merespons';
-    aiRetries = 0;
-    return;
-  }
-  
-  aiRetries = 0;
   aiThinking = true;
   updateStatus();
-
-  stockfish.postMessage('setoption name Skill Level value ' + aiSkill);
-  stockfish.postMessage('position fen ' + game.fen());
-  stockfish.postMessage('go movetime ' + aiTime);
-
-  pendingAiResolve = (uciMove) => {
-    if (uciMove && uciMove !== '(none)') {
-      const from = uciMove.substring(0, 2);
-      const to = uciMove.substring(2, 4);
-      const promotion = uciMove.length > 4 ? uciMove[4] : 'q';
-      try {
-        game.move({ from, to, promotion });
-        board.position(game.fen());
-      } catch (e) {
-        console.error('AI move error:', e, uciMove);
+  
+  // Delay kecil biar user lihat
+  setTimeout(() => {
+    const moves = game.moves({ verbose: true });
+    if (moves.length === 0) {
+      aiThinking = false;
+      updateStatus();
+      return;
+    }
+    
+    let bestMove = null;
+    let bestScore = -Infinity;
+    
+    // AI = hitam, jadi kita maksimalkan skor hitam (minimalkan skor putih)
+    // Karena evaluateBoard mengembalikan skor dari sudut pandang putih,
+    // kita perlu membalik tanda: skor tinggi untuk hitam = skor rendah untuk putih
+    for (const m of moves) {
+      game.move(m);
+      const score = -minimax(game, aiDepth - 1, -Infinity, Infinity, true);
+      game.undo();
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = m;
       }
     }
+    
+    if (bestMove) {
+      game.move(bestMove);
+      board.position(game.fen());
+    }
+    
     aiThinking = false;
     updateStatus();
-  };
+  }, 100);
 }
 
 // ================= ONLINE (PeerJS via signaling server sendiri) =================
@@ -707,7 +690,6 @@ async function createRoom() {
   peer.on('error', (err) => {
     hideLoading();
     alert('Error: ' + err.type + '\n' + err.message);
-    console.error(err);
   });
 }
 
@@ -741,7 +723,6 @@ async function joinRoom() {
   peer.on('error', (err) => {
     hideLoading();
     alert('Error: ' + err.type + '\n' + err.message);
-    console.error(err);
   });
 }
 
