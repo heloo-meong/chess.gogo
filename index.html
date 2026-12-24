@@ -70,6 +70,31 @@
     letter-spacing: 3px; margin: 10px 0; user-select: all;
   }
 
+  /* ===== ENGINE STATUS ===== */
+  .engine-status {
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    text-align: center;
+    margin: 8px 0;
+    font-weight: 600;
+  }
+  .engine-status.loading {
+    background: rgba(241, 196, 15, 0.2);
+    color: #f1c40f;
+    border: 1px solid rgba(241, 196, 15, 0.4);
+  }
+  .engine-status.ready {
+    background: rgba(46, 204, 113, 0.2);
+    color: #2ecc71;
+    border: 1px solid rgba(46, 204, 113, 0.4);
+  }
+  .engine-status.error {
+    background: rgba(231, 76, 60, 0.2);
+    color: #e74c3c;
+    border: 1px solid rgba(231, 76, 60, 0.4);
+  }
+
   /* ===== LOADING SCREEN ===== */
   #loading {
     position: fixed; inset: 0; z-index: 9999;
@@ -141,6 +166,9 @@
     transition: background .15s;
   }
   .level-btn:hover { background: rgba(255,255,255,0.18); }
+  .level-btn:disabled {
+    opacity: 0.45; cursor: not-allowed;
+  }
   .level-btn strong { display: block; font-size: 15px; margin-bottom: 2px; }
   .level-btn small { color: #cfe0ff; font-size: 12px; }
 </style>
@@ -184,21 +212,25 @@
     <span></span>
   </div>
 
-  <button class="level-btn" onclick="startAI(3, 200)">
+  <div id="engineStatusSelect" class="engine-status loading">
+    ⏳ Memuat Stockfish...
+  </div>
+
+  <button class="level-btn" id="lvlMudah" onclick="startAI(5, 300)" disabled>
     <strong>🟢 Mudah</strong>
-    <small>Skill 3 · ~800 Elo · Pemula</small>
+    <small>Skill 5 · ~1000 Elo · Pemula+</small>
   </button>
-  <button class="level-btn" onclick="startAI(8, 500)">
+  <button class="level-btn" id="lvlSedang" onclick="startAI(12, 800)" disabled>
     <strong>🟡 Sedang</strong>
-    <small>Skill 8 · ~1400 Elo · Kasual</small>
+    <small>Skill 12 · ~1800 Elo · Klub</small>
   </button>
-  <button class="level-btn" onclick="startAI(14, 1000)">
+  <button class="level-btn" id="lvlSusah" onclick="startAI(18, 1500)" disabled>
     <strong>🟠 Susah</strong>
-    <small>Skill 14 · ~2000 Elo · Klub kuat</small>
+    <small>Skill 18 · ~2400 Elo · Master</small>
   </button>
-  <button class="level-btn" onclick="startAI(20, 2000)">
+  <button class="level-btn" id="lvlMagnus" onclick="startAI(20, 3000)" disabled>
     <strong>🔴 Magnus</strong>
-    <small>Skill 20 · ~3000+ Elo · Super GM</small>
+    <small>Skill 20 · ~3200+ Elo · Super GM</small>
   </button>
 </div>
 
@@ -241,6 +273,9 @@
   </div>
 
   <div class="status" id="status">Memuat...</div>
+  <div id="engineStatusGame" class="engine-status loading" style="display:none;">
+    ⏳ Memuat Stockfish...
+  </div>
   <div id="board"></div>
 
   <div class="row">
@@ -300,7 +335,6 @@
 <script>
 // ================= SIGNALING CONFIG =================
 // Ganti host dengan URL server signaling Anda setelah deploy
-// Contoh: 'chess-gogo-server.up.railway.app'
 const SIGNALING_SERVER = {
   host: 'chess-gogo-server.up.railway.app',  // ← GANTI INI setelah deploy
   port: 443,
@@ -316,7 +350,6 @@ async function getIceConfig() {
     const base = `https://${SIGNALING_SERVER.host}`;
     const res = await fetch(base + '/ice-config');
     cachedIceConfig = await res.json();
-    console.log('ICE config loaded:', cachedIceConfig);
     return cachedIceConfig;
   } catch (err) {
     console.warn('Gagal ambil ICE config, pakai STUN default:', err);
@@ -378,22 +411,52 @@ let conn = null;
 let myColor = 'w';
 let isHost = false;
 let aiThinking = false;
-let aiSkill = 8;
-let aiTime = 500;
+let aiSkill = 12;
+let aiTime = 800;
 
 // ================= STOCKFISH =================
 let stockfish = null;
 let stockfishReady = false;
+let stockfishError = false;
 let pendingAiResolve = null;
 
+function updateEngineUI(status, message) {
+  // Update semua elemen status engine
+  const elSelect = document.getElementById('engineStatusSelect');
+  const elGame = document.getElementById('engineStatusGame');
+  const levelBtns = ['lvlMudah','lvlSedang','lvlSusah','lvlMagnus'];
+  
+  [elSelect, elGame].forEach(el => {
+    if (!el) return;
+    el.textContent = message;
+    el.className = 'engine-status ' + status;
+  });
+  
+  // Enable/disable tombol level
+  levelBtns.forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.disabled = (status !== 'ready');
+  });
+}
+
 function initStockfish() {
+  updateEngineUI('loading', '⏳ Memuat Stockfish...');
+  
   try {
     stockfish = new Worker('https://cdn.jsdelivr.net/npm/stockfish@16.0.0/src/stockfish-nnue-16.js');
+    
     stockfish.onmessage = (e) => {
       const line = e.data;
       if (typeof line !== 'string') return;
-      if (line === 'uciok') stockfish.postMessage('isready');
-      if (line === 'readyok') stockfishReady = true;
+      
+      if (line === 'uciok') {
+        stockfish.postMessage('isready');
+      }
+      if (line === 'readyok') {
+        stockfishReady = true;
+        stockfishError = false;
+        updateEngineUI('ready', '✅ Stockfish siap — AI kuat');
+      }
       if (line.startsWith('bestmove')) {
         const move = line.split(' ')[1];
         if (pendingAiResolve) {
@@ -402,9 +465,26 @@ function initStockfish() {
         }
       }
     };
+    
+    stockfish.onerror = (err) => {
+      stockfishError = true;
+      stockfishReady = false;
+      updateEngineUI('error', '❌ Stockfish gagal dimuat');
+    };
+    
     stockfish.postMessage('uci');
+    
+    // Timeout: kalau 10 detik belum siap, anggap gagal
+    setTimeout(() => {
+      if (!stockfishReady && !stockfishError) {
+        stockfishError = true;
+        updateEngineUI('error', '❌ Stockfish timeout (10 detik)');
+      }
+    }, 10000);
+    
   } catch (err) {
-    console.warn('Stockfish gagal dimuat:', err);
+    stockfishError = true;
+    updateEngineUI('error', '❌ Stockfish tidak tersedia');
   }
 }
 
@@ -430,6 +510,12 @@ document.getElementById('btnAI').onclick = () => showScreen('levelSelect');
 function showScreen(id) {
   ['home','lobby','game','levelSelect'].forEach(s =>
     document.getElementById(s).classList.toggle('hidden', s !== id));
+  
+  // Tampilkan status engine di halaman game kalau mode AI
+  const elGame = document.getElementById('engineStatusGame');
+  if (elGame) {
+    elGame.style.display = (id === 'game' && mode === 'ai') ? 'block' : 'none';
+  }
 }
 
 function goHome() {
@@ -443,6 +529,10 @@ function goHome() {
 
 // ================= START AI =================
 function startAI(skill, time) {
+  if (!stockfishReady) {
+    alert('Stockfish belum siap. Tunggu sebentar...');
+    return;
+  }
   aiSkill = skill;
   aiTime = time;
   startGame('ai');
@@ -532,27 +622,37 @@ function resetGame() {
 
 function flipBoard() { board.flip(); }
 
-// ================= AI STOCKFISH =================
+// ================= AI STOCKFISH (TANPA LANGKAH ACAK) =================
+let aiRetries = 0;
+
 function aiMove() {
   if (aiThinking) return;
-  aiThinking = true;
-  updateStatus();
-
+  
+  // Kalau Stockfish belum siap, tunggu dan retry (TIDAK pakai langkah acak)
   if (!stockfishReady) {
-    const moves = game.moves();
-    if (moves.length) {
-      setTimeout(() => {
-        game.move(moves[Math.floor(Math.random() * moves.length)]);
-        board.position(game.fen());
-        aiThinking = false;
-        updateStatus();
-      }, 300);
-    } else {
-      aiThinking = false;
-      updateStatus();
+    if (stockfishError) {
+      document.getElementById('status').textContent = '❌ AI tidak tersedia — Stockfish gagal dimuat';
+      return;
     }
+    if (aiRetries < 20) {
+      aiRetries++;
+      aiThinking = true;
+      updateStatus();
+      setTimeout(() => {
+        aiThinking = false;
+        aiMove();
+      }, 500);
+      return;
+    }
+    // Setelah 10 detik tetap gagal
+    document.getElementById('status').textContent = '❌ AI timeout — Stockfish tidak merespons';
+    aiRetries = 0;
     return;
   }
+  
+  aiRetries = 0;
+  aiThinking = true;
+  updateStatus();
 
   stockfish.postMessage('setoption name Skill Level value ' + aiSkill);
   stockfish.postMessage('position fen ' + game.fen());
