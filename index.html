@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mabar Online - Catur</title>
+<title>Chess.gogo - Mabar Online</title>
 <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
 <style>
   * { box-sizing: border-box; }
@@ -69,14 +69,96 @@
     text-align: center; font-size: 22px; font-weight: bold;
     letter-spacing: 3px; margin: 10px 0; user-select: all;
   }
+
+  /* ===== LOADING SCREEN ===== */
+  #loading {
+    position: fixed; inset: 0; z-index: 9999;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    transition: opacity .4s ease;
+  }
+  #loading.fade-out { opacity: 0; pointer-events: none; }
+  .loader-logo {
+    font-size: 42px; font-weight: bold; letter-spacing: 2px;
+    margin-bottom: 10px;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  .loader-sub { font-size: 14px; color: #cfe0ff; margin-bottom: 40px; }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 4px solid rgba(255,255,255,0.2);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .9s linear infinite;
+  }
+  .loader-text { margin-top: 16px; font-size: 13px; color: #cfe0ff; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.7; transform: scale(1.05); }
+  }
+
+  /* ===== FOOTER ===== */
+  .footer {
+    width: 100%; max-width: 520px;
+    padding: 16px 20px 24px;
+    text-align: center;
+    font-size: 12px;
+    color: #cfe0ff;
+  }
+  .footer .credit { margin-bottom: 6px; }
+  .footer a {
+    color: #fff; text-decoration: underline; cursor: pointer;
+    font-weight: 600;
+  }
+  .footer a:hover { color: #f1c40f; }
+
+  /* ===== MODAL ===== */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    display: flex; justify-content: center; align-items: center;
+    z-index: 5000; padding: 20px;
+  }
+  .modal {
+    background: #2a5298; border-radius: 14px;
+    padding: 24px; max-width: 400px; width: 100%;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  .modal h2 { margin-top: 0; }
+  .modal p { font-size: 13px; line-height: 1.6; color: #e0ecff; }
+  .modal .close-row { margin-top: 16px; text-align: right; }
+
+  /* ===== LEVEL SELECT ===== */
+  .level-btn {
+    display: block; width: 100%;
+    padding: 14px; margin-bottom: 10px;
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 10px;
+    background: rgba(255,255,255,0.08);
+    color: #fff; text-align: left;
+    cursor: pointer; font-size: 14px;
+    transition: background .15s;
+  }
+  .level-btn:hover { background: rgba(255,255,255,0.18); }
+  .level-btn strong { display: block; font-size: 15px; margin-bottom: 2px; }
+  .level-btn small { color: #cfe0ff; font-size: 12px; }
 </style>
 </head>
 <body>
 
+<!-- ============ LOADING ============ -->
+<div id="loading">
+  <div class="loader-logo">♟️ Chess.gogo</div>
+  <div class="loader-sub">Mabar Catur Online</div>
+  <div class="spinner"></div>
+  <div class="loader-text" id="loaderText">Memuat permainan...</div>
+</div>
+
 <!-- ============ HOME ============ -->
 <div id="home" class="screen">
-  <h1>♟️ Mabar Online</h1>
-  <div class="subtitle">Main catur bareng temen atau lawan AI</div>
+  <h1>♟️ Chess.gogo</h1>
+  <div class="subtitle">Mabar catur bareng temen atau lawan AI</div>
 
   <div class="card" id="btnOnline">
     <h2>🌐 Mabar Online <span class="badge on" id="netBadge">Online</span></h2>
@@ -89,9 +171,35 @@
   </div>
 
   <div class="card" id="btnAI">
-    <h2>🤖 Vs AI</h2>
-    <p>Lawan komputer (level mudah)</p>
+    <h2>🤖 Vs AI (Stockfish)</h2>
+    <p>Lawan komputer — pilih level kesulitan</p>
   </div>
+</div>
+
+<!-- ============ LEVEL SELECT ============ -->
+<div id="levelSelect" class="screen hidden">
+  <div class="topbar">
+    <button class="ghost" onclick="showScreen('home')">← Kembali</button>
+    <h2 style="margin:0; font-size:18px;">Pilih Level</h2>
+    <span></span>
+  </div>
+
+  <button class="level-btn" onclick="startAI(3, 200)">
+    <strong>🟢 Mudah</strong>
+    <small>Skill 3 · ~800 Elo · Pemula</small>
+  </button>
+  <button class="level-btn" onclick="startAI(8, 500)">
+    <strong>🟡 Sedang</strong>
+    <small>Skill 8 · ~1400 Elo · Kasual</small>
+  </button>
+  <button class="level-btn" onclick="startAI(14, 1000)">
+    <strong>🟠 Susah</strong>
+    <small>Skill 14 · ~2000 Elo · Klub kuat</small>
+  </button>
+  <button class="level-btn" onclick="startAI(20, 2000)">
+    <strong>🔴 Magnus</strong>
+    <small>Skill 20 · ~3000+ Elo · Super GM</small>
+  </button>
 </div>
 
 <!-- ============ LOBBY ONLINE ============ -->
@@ -110,7 +218,7 @@
     </div>
     <div id="roomCodeBox" class="hidden">
       <div class="code-box" id="roomCode">----</div>
-      <div class="info">Tunggu teman join... (kode di atas)</div>
+      <div class="info" id="roomWait">Tunggu teman join... (kode di atas)</div>
     </div>
   </div>
 
@@ -142,19 +250,119 @@
   <div class="info" id="gameInfo"></div>
 </div>
 
+<!-- ============ FOOTER ============ -->
+<div class="footer">
+  <div class="credit">Dibuat oleh <strong>Samuel Alvin W</strong></div>
+  <div>
+    <a onclick="showAbout()">Tentang</a> ·
+    <a onclick="showCredit()">Credit</a>
+  </div>
+</div>
+
+<!-- ============ MODALS ============ -->
+<div id="aboutModal" class="modal-bg hidden">
+  <div class="modal">
+    <h2>ℹ️ Tentang Chess.gogo</h2>
+    <p>
+      <strong>Chess.gogo</strong> adalah game catur online yang bisa dimainkan
+      bareng teman di perangkat berbeda, berdua di satu perangkat, atau
+      melawan AI Stockfish dengan berbagai level kesulitan.
+    </p>
+    <p>
+      Dibuat menggunakan HTML, CSS, JavaScript, serta library
+      <em>chess.js</em>, <em>chessboard.js</em>, <em>PeerJS</em>, dan
+      <em>Stockfish</em>.
+    </p>
+    <div class="close-row">
+      <button onclick="hideAbout()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<div id="creditModal" class="modal-bg hidden">
+  <div class="modal">
+    <h2>👤 Credit</h2>
+    <p>
+      <strong>Developer:</strong> Samuel Alvin W<br>
+      <strong>Nama Game:</strong> Chess.gogo<br>
+      <strong>Versi:</strong> 1.0.0
+    </p>
+    <div class="close-row">
+      <button onclick="hideCredit()">Tutup</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
+// ================= LOADING SCREEN =================
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    const l = document.getElementById('loading');
+    l.classList.add('fade-out');
+    setTimeout(() => l.style.display = 'none', 400);
+  }, 1400);
+  initStockfish();
+});
+
+function showLoading(text = 'Memuat...') {
+  const l = document.getElementById('loading');
+  document.getElementById('loaderText').textContent = text;
+  l.style.display = 'flex';
+  l.classList.remove('fade-out');
+}
+function hideLoading() {
+  const l = document.getElementById('loading');
+  l.classList.add('fade-out');
+  setTimeout(() => l.style.display = 'none', 400);
+}
+
+// ================= MODALS =================
+function showAbout() { document.getElementById('aboutModal').classList.remove('hidden'); }
+function hideAbout() { document.getElementById('aboutModal').classList.add('hidden'); }
+function showCredit() { document.getElementById('creditModal').classList.remove('hidden'); }
+function hideCredit() { document.getElementById('creditModal').classList.add('hidden'); }
+
 // ================= STATE =================
 let board, game;
-let mode = null;            // 'local' | 'ai' | 'online'
+let mode = null;
 let peer = null;
 let conn = null;
-let myColor = 'w';          // di mode online
+let myColor = 'w';
 let isHost = false;
 let aiThinking = false;
+let aiSkill = 8;
+let aiTime = 500;
+
+// ================= STOCKFISH =================
+let stockfish = null;
+let stockfishReady = false;
+let pendingAiResolve = null;
+
+function initStockfish() {
+  try {
+    stockfish = new Worker('https://cdn.jsdelivr.net/npm/stockfish@16.0.0/src/stockfish-nnue-16.js');
+    stockfish.onmessage = (e) => {
+      const line = e.data;
+      if (typeof line !== 'string') return;
+      if (line === 'uciok') stockfish.postMessage('isready');
+      if (line === 'readyok') stockfishReady = true;
+      if (line.startsWith('bestmove')) {
+        const move = line.split(' ')[1];
+        if (pendingAiResolve) {
+          pendingAiResolve(move);
+          pendingAiResolve = null;
+        }
+      }
+    };
+    stockfish.postMessage('uci');
+  } catch (err) {
+    console.warn('Stockfish gagal dimuat:', err);
+  }
+}
 
 // ================= HOME =================
 function updateNetBadge() {
@@ -173,18 +381,27 @@ document.getElementById('btnOnline').onclick = () => {
   showScreen('lobby');
 };
 document.getElementById('btnLocal').onclick = () => startGame('local');
-document.getElementById('btnAI').onclick    = () => startGame('ai');
+document.getElementById('btnAI').onclick = () => showScreen('levelSelect');
 
 function showScreen(id) {
-  ['home','lobby','game'].forEach(s => 
+  ['home','lobby','game','levelSelect'].forEach(s =>
     document.getElementById(s).classList.toggle('hidden', s !== id));
 }
 
 function goHome() {
   if (conn) { try { conn.close(); } catch(e){} conn = null; }
   if (peer) { try { peer.destroy(); } catch(e){} peer = null; }
+  document.getElementById('roomCodeBox').classList.add('hidden');
+  document.getElementById('roomWait').textContent = 'Tunggu teman join... (kode di atas)';
   showScreen('home');
   updateNetBadge();
+}
+
+// ================= START AI =================
+function startAI(skill, time) {
+  aiSkill = skill;
+  aiTime = time;
+  startGame('ai');
 }
 
 // ================= GAME INIT =================
@@ -200,9 +417,8 @@ function startGame(m) {
 
   document.getElementById('gameInfo').textContent =
     m === 'local' ? 'Putih & Hitam bergantian di perangkat ini.' :
-    m === 'ai'    ? 'Kamu = Putih, AI = Hitam.' : '';
+    m === 'ai'    ? `Kamu = Putih, AI = Hitam (Skill ${aiSkill}, ${aiTime}ms)` : '';
 
-  // Reset chess & board
   game = new Chess();
   const cfg = {
     draggable: true,
@@ -216,7 +432,6 @@ function startGame(m) {
 }
 
 function onDrop(source, target) {
-  // Di mode online, hanya boleh jalan di giliran sendiri
   if (mode === 'online' && game.turn() !== myColor) return 'snapback';
   if (mode === 'ai' && game.turn() !== 'w') return 'snapback';
   if (aiThinking) return 'snapback';
@@ -227,12 +442,10 @@ function onDrop(source, target) {
   updateStatus();
   board.position(game.fen());
 
-  // Kirim ke lawan (online)
   if (mode === 'online' && conn && conn.open) {
     conn.send({ type: 'move', fen: game.fen() });
   }
 
-  // AI jalan
   if (mode === 'ai' && !game.game_over() && game.turn() === 'b') {
     aiMove();
   }
@@ -275,67 +488,48 @@ function resetGame() {
 
 function flipBoard() { board.flip(); }
 
-// ================= AI (minimax sederhana) =================
-const PIECE_VALUES = { p:1, n:3, b:3, r:5, q:9, k:100 };
-
-function evaluate(g) {
-  let score = 0;
-  g.board().forEach(row => row.forEach(p => {
-    if (!p) return;
-    const v = PIECE_VALUES[p.type] || 0;
-    score += (p.color === 'w' ? -v : v); // AI = hitam, maksimalkan skor hitam
-  }));
-  return score;
-}
-
-function getAllMoves(g) {
-  const moves = [];
-  g.moves({ verbose: true }).forEach(m => moves.push(m));
-  return moves;
-}
-
-function minimax(g, depth, isMax) {
-  if (depth === 0 || g.game_over()) return evaluate(g);
-  const moves = getAllMoves(g);
-  if (isMax) {
-    let best = -Infinity;
-    for (const m of moves) {
-      g.move(m);
-      best = Math.max(best, minimax(g, depth - 1, false));
-      g.undo();
-    }
-    return best;
-  } else {
-    let best = Infinity;
-    for (const m of moves) {
-      g.move(m);
-      best = Math.min(best, minimax(g, depth - 1, true));
-      g.undo();
-    }
-    return best;
-  }
-}
-
+// ================= AI STOCKFISH =================
 function aiMove() {
   if (aiThinking) return;
   aiThinking = true;
   updateStatus();
-  // delay kecil biar user lihat
-  setTimeout(() => {
-    const moves = getAllMoves(game);
-    if (moves.length === 0) { aiThinking = false; updateStatus(); return; }
-    let bestMove = null, bestScore = -Infinity;
-    for (const m of moves) {
-      game.move(m);
-      const score = minimax(game, 2, false);
-      game.undo();
-      if (score > bestScore) { bestScore = score; bestMove = m; }
+
+  if (!stockfishReady) {
+    // fallback kalau Stockfish belum siap
+    const moves = game.moves();
+    if (moves.length) {
+      setTimeout(() => {
+        game.move(moves[Math.floor(Math.random() * moves.length)]);
+        board.position(game.fen());
+        aiThinking = false;
+        updateStatus();
+      }, 300);
+    } else {
+      aiThinking = false;
+      updateStatus();
     }
-    if (bestMove) game.move(bestMove);
-    board.position(game.fen());
+    return;
+  }
+
+  stockfish.postMessage('setoption name Skill Level value ' + aiSkill);
+  stockfish.postMessage('position fen ' + game.fen());
+  stockfish.postMessage('go movetime ' + aiTime);
+
+  pendingAiResolve = (uciMove) => {
+    if (uciMove && uciMove !== '(none)') {
+      const from = uciMove.substring(0, 2);
+      const to = uciMove.substring(2, 4);
+      const promotion = uciMove.length > 4 ? uciMove[4] : 'q';
+      try {
+        game.move({ from, to, promotion });
+        board.position(game.fen());
+      } catch (e) {
+        console.error('AI move error:', e, uciMove);
+      }
+    }
     aiThinking = false;
     updateStatus();
-  }, 150);
+  };
 }
 
 // ================= ONLINE (PeerJS) =================
@@ -344,27 +538,31 @@ function createRoom() {
   isHost = true;
   myColor = 'w';
 
+  showLoading('Membuat room...');
   document.getElementById('roomCode').textContent = code;
   document.getElementById('roomCodeBox').classList.remove('hidden');
 
+  if (peer) { try { peer.destroy(); } catch(e){} }
   peer = new Peer('catur-mabar-' + code, {
     config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
   });
 
-  peer.on('open', () => {
-    console.log('Room siap:', code);
-  });
+  peer.on('open', () => hideLoading());
 
   peer.on('connection', (c) => {
     conn = c;
     setupConn();
-    // Host: mulai game
-    startGame('online');
-    // Kirim FEN awal
+    document.getElementById('roomWait').textContent = 'Lawan sudah masuk! Mulai permainan...';
+    showLoading('Menyiapkan papan...');
+    setTimeout(() => {
+      startGame('online');
+      hideLoading();
+    }, 800);
     conn.on('open', () => conn.send({ type: 'init', fen: game.fen() }));
   });
 
   peer.on('error', (err) => {
+    hideLoading();
     alert('Error: ' + err.type + '\n' + err.message);
     console.error(err);
   });
@@ -376,6 +574,9 @@ function joinRoom() {
   isHost = false;
   myColor = 'b';
 
+  showLoading('Menghubungkan ke room...');
+
+  if (peer) { try { peer.destroy(); } catch(e){} }
   peer = new Peer(null, {
     config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
   });
@@ -386,11 +587,16 @@ function joinRoom() {
       conn.send({ type: 'hello' });
       setupConn();
       startGame('online');
+      hideLoading();
     });
-    conn.on('error', (err) => alert('Gagal konek: ' + err));
+    conn.on('error', (err) => {
+      hideLoading();
+      alert('Gagal konek: ' + err);
+    });
   });
 
   peer.on('error', (err) => {
+    hideLoading();
     alert('Error: ' + err.type + '\n' + err.message);
     console.error(err);
   });
