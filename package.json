@@ -1,0 +1,17 @@
+{
+  "name": "chess-gogo-server",
+  "version": "1.0.0",
+  "description": "Signaling server untuk Chess.gogo - Samuel Alvin W",
+  "main": "peer-server.js",
+  "scripts": {
+    "start": "node peer-server.js"
+  },
+  "dependencies": {
+    "peer": "^1.0.2",
+    "express": "^4.18.2"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "author": "Samuel Alvin W"
+}
